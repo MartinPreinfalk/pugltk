@@ -253,29 +253,37 @@ void View::SetContextCurrent() {
   return ::pugl::Status::success;
 }
 
-::pugl::Status View::onEvent(const ::pugl::FocusInEvent& event) noexcept {
+::pugl::Status View::onEvent(const ::pugl::FocusInEvent& /*event*/) noexcept {
   SetContextCurrent();
-  ImGui_ImplPugl_FocusEventHandler(cobj(), &event);
+  ImGui::GetIO().AddFocusEvent(true);  // the backend's FocusEventHandler has the flag inverted
   return ::pugl::Status::success;
 }
 
-::pugl::Status View::onEvent(const ::pugl::FocusOutEvent& event) noexcept {
+::pugl::Status View::onEvent(const ::pugl::FocusOutEvent& /*event*/) noexcept {
   SetContextCurrent();
-  ImGui_ImplPugl_FocusEventHandler(cobj(), &event);
+  ImGui::GetIO().AddFocusEvent(false);
   return ::pugl::Status::success;
 }
 
 ::pugl::Status View::onEvent(const ::pugl::KeyPressEvent& event) noexcept {
   LOG_TRACE(__PRETTY_FUNCTION__);
   SetContextCurrent();
-  ImGui_ImplPugl_KeyEventHandler(cobj(), &event);
+  auto normalized = event;
+  if (normalized.key >= 'a' && normalized.key <= 'z') {
+    normalized.key -= 'a' - 'A';  // the backend only maps upper case letters
+  }
+  ImGui_ImplPugl_KeyEventHandler(cobj(), &normalized);
   return ::pugl::Status::success;
 }
 
 ::pugl::Status View::onEvent(const ::pugl::KeyReleaseEvent& event) noexcept {
   LOG_TRACE(__PRETTY_FUNCTION__);
   SetContextCurrent();
-  ImGui_ImplPugl_KeyEventHandler(cobj(), &event);
+  auto normalized = event;
+  if (normalized.key >= 'a' && normalized.key <= 'z') {
+    normalized.key -= 'a' - 'A';  // the backend only maps upper case letters
+  }
+  ImGui_ImplPugl_KeyEventHandler(cobj(), &normalized);
   return ::pugl::Status::success;
 }
 
@@ -303,6 +311,9 @@ void View::SetContextCurrent() {
 ::pugl::Status View::onEvent(const ::pugl::ButtonPressEvent& event) noexcept {
   LOG_TRACE(__PRETTY_FUNCTION__);
   SetContextCurrent();
+  if (parameter_.parent != ::pugl::NativeView{} && !hasFocus()) {
+    grabFocus();  // embedded views are not focused by the host's window manager, so take the keyboard focus on click
+  }
   ImGui_ImplPugl_ButtonEventHandler(cobj(), &event);
   return ::pugl::Status::success;
 }
